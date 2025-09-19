@@ -1,0 +1,8 @@
+# build artifacts
+/*-test
+*.o
+*.d
+
+# clangd artifacts
+/.cache/
+/compile_commands.json
