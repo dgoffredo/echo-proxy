@@ -2,6 +2,7 @@
 
 #include "event-fd.h"
 #include "log-intent.h"
+#include "proxied-connection.h"
 #include "queue.h"
 
 #include <list>
@@ -13,15 +14,16 @@ struct Listener {
     // connection to <upstream_address>:<upstream_port> (e.g. 127.0.0.1:1337), and then forward
     // data between the two connections.
     std::string address;
-    int port;
+    std::uint16_t port;
     std::string upstream_address;
-    int upstream_port;
+    std::uint16_t upstream_port;
 };
 
 class EventLoop {
     EventFd log_complete;
     Queue<LogIntent> log_completions;
     std::list<LogIntent> log_intent_pool;
+    ProxiedConnection *proxy_pool = nullptr;
     EventFd interrupted;
 
  public:
@@ -43,7 +45,7 @@ class EventLoop {
   // Notify this event loop (namely a thread currently executing `run`) that the specified
   // `completed` log intents were logged. The elements of `completed` will be spliced out of the
   // list. Return zero on success or `errno` if an error occurs.
-  int logged(std::list<LogIntent>&& completed);
+  int logged(std::list<LogIntent>& completed);
 };
 
 inline
@@ -52,7 +54,7 @@ int EventLoop::interrupt() {
 }
 
 inline
-int EventLoop::logged(std::list<LogIntent>&& completed) {
-    log_completions.push(std::move(completed));
+int EventLoop::logged(std::list<LogIntent>& completed) {
+    log_completions.push(completed);
     return log_complete.notify();
 }

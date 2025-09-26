@@ -8,9 +8,9 @@ CXX=clang++-15
 CPPFLAGS ?= -MMD
 # C++ compiler flags
 # (debug config)
-CXXFLAGS ?= -stdlib=libc++ -Wall -Wextra -Werror -pedantic -g -Og -flto --std=c++20 
+CXXFLAGS ?= -stdlib=libc++ -Wall -Wextra -Werror -pedantic -g -Og -flto --std=c++20 -Wno-gnu-anonymous-struct -Wno-nested-anon-types
 
-BINS = circular-buffer-test event-fd-test queue-test echo-proxy
+BINS = circular-buffer-test event-fd-test queue-test echo-proxy proxied-connection-test
 
 all: $(BINS)
 
@@ -32,6 +32,9 @@ queue-test: queue-test.o
 	$(CXX) -o $@ $(CXXFLAGS) $^ $(LDFLAGS)
 
 echo-proxy: echo-proxy.o
+	$(CXX) -o $@ $(CXXFLAGS) $^ $(LDFLAGS)
+
+proxied-connection-test: proxied-connection-test.o
 	$(CXX) -o $@ $(CXXFLAGS) $^ $(LDFLAGS)
 
 clean:

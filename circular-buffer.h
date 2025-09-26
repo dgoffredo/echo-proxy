@@ -3,17 +3,21 @@
 #include <cassert>
 #include <concepts>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <span>
 
-struct CircularBuffer {
+class CircularBuffer {
+    static constexpr std::size_t SIZE = 4096;
     std::unique_ptr<char[]> buffer;
-    std::size_t size;
+
+ public:
+    static constexpr std::size_t size();
+    static constexpr auto is_power_of_2 = [](auto n) { return n && ((n & (n - 1)) == 0); };
+    static_assert(is_power_of_2(SIZE));
 
     struct Cursor {
          // forever increasing until unsigned overflow
-        std::uint64_t position = 0;
+        std::size_t position = 0;
 
         template <std::integral Number>
         Cursor& operator+=(Number amount);
@@ -23,10 +27,10 @@ struct CircularBuffer {
     Cursor log_from; // next position to cout.write(...) from
     Cursor send_from; // next position to send() from
 
-    explicit CircularBuffer(std::size_t size);
+    CircularBuffer();
 
     std::size_t offset(Cursor cursor) const;
-    
+
     struct View {
         // Use `std::span<char>` instead of `struct iovec` to defer POSIX headers to components
         // that will actually do I/O.
@@ -34,6 +38,9 @@ struct CircularBuffer {
         std::size_t count = 0; // really it will be either 1 or 2
 
         std::size_t total_size() const;
+        // TODO: document
+        void remove_prefix(std::size_t bytes);
+        // TODO: we need a `remove_suffix` too
     };
 
     View room_to_recv_into() const;
@@ -42,8 +49,13 @@ struct CircularBuffer {
 };
 
 inline
+constexpr std::size_t CircularBuffer::size() {
+    return SIZE;
+}
+
+inline
 std::size_t CircularBuffer::offset(CircularBuffer::Cursor cursor) const {
-    return cursor.position & (size - 1);
+    return cursor.position & (size() - 1);
 }
 
 template <std::integral Number>
@@ -62,11 +74,17 @@ std::size_t CircularBuffer::View::total_size() const {
 }
 
 inline
-CircularBuffer::CircularBuffer(std::size_t size)
-: buffer(new char[size])
-, size(size) {
-    const auto is_power_of_2 = [](auto n) { return n && ((n & (n - 1)) == 0); };
-    assert(is_power_of_2(size));
+void CircularBuffer::View::remove_prefix(std::size_t bytes) {
+    for (std::size_t i = 0; i < count && bytes; ++i) {
+        const std::size_t taken = std::min(bytes, spans[i].size());
+        bytes -= taken;
+        spans[i] = spans[i].last(spans[i].size() - taken);
+    }
+}
+
+inline
+CircularBuffer::CircularBuffer()
+: buffer(new char[size()]) {
 }
 
 inline
@@ -76,7 +94,7 @@ CircularBuffer::View CircularBuffer::room_to_recv_into() const {
     // started, and the whole buffer is available.
     if (recv_into.position == 0) {
         return {
-            .spans = {{buffer.get(), size}},
+            .spans = {{buffer.get(), size()}},
             .count = 1
         };
     }
@@ -100,7 +118,7 @@ CircularBuffer::View CircularBuffer::room_to_recv_into() const {
     // the beginning to it.
     return {
         .spans = {
-            {buffer.get() + me, size - me},
+            {buffer.get() + me, size() - me},
             {buffer.get(), ahead}},
         .count = 2
     };
@@ -114,11 +132,11 @@ CircularBuffer::View CircularBuffer::room_to_log_from() const {
     // It cannot have lapped us more than once.
     const std::size_t distance = send_from.position - log_from.position;
     const std::size_t me = offset(log_from);
-    if (distance > size - me) {
+    if (distance > size() - me) {
         return {
             .spans = {
-                {buffer.get() + me, size - me},
-                {buffer.get(), distance - (size - me)}},
+                {buffer.get() + me, size() - me},
+                {buffer.get(), distance - (size() - me)}},
             .count = 2
         };
     }
@@ -134,11 +152,11 @@ CircularBuffer::View CircularBuffer::room_to_send_from() const {
     // ahead of us (and we are `send_from`).
     const std::size_t distance = recv_into.position - send_from.position;
     const std::size_t me = offset(send_from);
-    if (distance > size - me) {
+    if (distance > size() - me) {
         return {
             .spans = {
-                {buffer.get() + me, size - me},
-                {buffer.get(), distance - (size - me)}},
+                {buffer.get() + me, size() - me},
+                {buffer.get(), distance - (size() - me)}},
             .count = 2
         };
     }

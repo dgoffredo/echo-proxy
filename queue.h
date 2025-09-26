@@ -12,8 +12,8 @@ class Queue {
     std::mutex mutex;
     std::condition_variable unemptied;
  public:
-    // Append the specified `suffix` to the queue.
-     void push(std::list<Value>&& suffix);
+    // Splice the specified `suffix` onto the back of the queue.
+     void push(std::list<Value>& suffix);
 
      // Wait until the queue is nonempty, and then dequeue its entire contents and return them.
      std::list<Value> pop_all();
@@ -25,12 +25,12 @@ class Queue {
 };
 
 template <typename Value>
-void Queue<Value>::push(std::list<Value>&& suffix) {
+void Queue<Value>::push(std::list<Value>& suffix) {
     bool notify;
     {
         std::lock_guard lock(mutex);
         notify = queue.empty();
-        queue.splice(queue.end(), std::move(suffix));
+        queue.splice(queue.end(), suffix);
     }
     if (notify) {
         unemptied.notify_one();

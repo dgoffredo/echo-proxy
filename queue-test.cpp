@@ -44,7 +44,7 @@ void test_multi_producer_single_consumer() {
     for (int i = 0; i < num_producers; ++i) {
         producers.push_back(std::thread{[=, &queue]() {
             std::list<int> ints{-i, i};
-            queue.push(std::move(ints));
+            queue.push(ints);
         }});
     }
 
@@ -78,7 +78,7 @@ void test_block_on_empty() {
                 std::lock_guard lock{mutex};
                 events.push_back(Push);
             }
-            queue.push(std::move(items));
+            queue.push(items);
         };
         std::thread thread1{i % 2 ? consumer : producer};
         std::thread thread2{i % 2 ? producer : consumer};

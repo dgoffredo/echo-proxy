@@ -13,21 +13,20 @@ int main() {
     test_initial_room();
     test_staggered_room();
     test_wrapped_room();
+    // TODO: test View::remove_prefix
 }
 
 void test_construct() {
-    const std::size_t size = 4096;
-    CircularBuffer buf{size};
+    CircularBuffer buf;
     (void)buf;
 }
 
 void test_initial_room() {
-    const std::size_t size = 4096;
-    CircularBuffer buf{size};
+    CircularBuffer buf;
     CircularBuffer::View room = buf.room_to_recv_into();
     assert_equal(room.count, std::size_t(1));
-    assert_equal(room.spans[0].size(), size);
-    
+    assert_equal(room.spans[0].size(), buf.size());
+
     room = buf.room_to_send_from();
     assert_equal(room.count, std::size_t(1));
     assert_equal(room.spans[0].size(), std::size_t(0));
@@ -46,8 +45,7 @@ void test_staggered_room() {
     // - The room ahead of the recv cursor is to the end of the buffer, plus wrapping around to
     //   the log cursor.
 
-    const std::size_t size = 4096;
-    CircularBuffer buf{size};
+    CircularBuffer buf;
 
     buf.recv_into += 100;
     buf.send_from += 50;
@@ -56,14 +54,14 @@ void test_staggered_room() {
     CircularBuffer::View room  = buf.room_to_send_from();
     assert_equal(room.count, std::size_t(1));
     assert_equal(room.spans[0].size(), std::size_t(100 - 50));
-    
+
     room = buf.room_to_log_from();
     assert_equal(room.count, std::size_t(1));
     assert_equal(room.spans[0].size(), std::size_t(50 - 25));
-    
+
     room = buf.room_to_recv_into();
     assert_equal(room.count, std::size_t(2));
-    assert_equal(room.spans[0].size(), std::size_t(size - 100));
+    assert_equal(room.spans[0].size(), std::size_t(buf.size() - 100));
     assert_equal(room.spans[1].size(), std::size_t(25));
 }
 
@@ -74,10 +72,9 @@ void test_wrapped_room() {
     // Verify that the room ahead of the recv cursor is to the log cursor.
     // Verify that the room ahead of the send cursor wraps around to the recv cursor.
     // Verify that the room ahead of the log cursor is to the send cursor.
-    
-    const std::size_t size = 4096;
-    CircularBuffer buf{size};
-    
+
+    CircularBuffer buf;
+
     buf.recv_into += 2048;
     buf.send_from += 1024;
     buf.log_from += 1024;
@@ -89,7 +86,7 @@ void test_wrapped_room() {
 
     room = buf.room_to_send_from();
     assert_equal(room.count, std::size_t(2));
-    assert_equal(room.spans[0].size(), std::size_t(size - 1024));
+    assert_equal(room.spans[0].size(), std::size_t(buf.size() - 1024));
     assert_equal(room.spans[1].size(), std::size_t(128));
 
     room = buf.room_to_log_from();
